@@ -1,0 +1,221 @@
+# Manzoma Voice — an Arabic phone agent that answers for a real shop
+
+A customer calls a clothing shop in Damietta, Egypt. The shop has no receptionist.
+The phone answers in Egyptian Arabic, says what a shirt costs, tells them the navy
+jeans are sold out in their size but the black ones are in stock, takes an order,
+and reads back an order number. Every number it says comes from the shop's own
+inventory table. It cannot make a price up, because it has no prices of its own.
+
+Built for the [Twilio Voice AI Hackathon](https://twilio.devpost.com/), Track 1
+(The Voice AI Agent), with Twilio Conversation Relay.
+
+```
+👤 بكام التيشيرت القطن؟
+🤖 تيشيرت قطن رجالي بـتلاتمية وخمسين جنيه، ومتاح. عايز أحجزهولك؟
+
+👤 عندكوا بنطلون جينز مقاس ٣٢ كحلي؟
+🤖 بنطلون جينز رجالي بـسبعمية وخمسين جنيه، بس مقاس ٣٢ باللون كحلي خلص.
+   المتاح مقاسات ٣٠، ٣٤، ٣٦، ٣٨.
+
+👤 طيب عايز أحجز تيشيرت قطن مقاس L أبيض
+🤖 تيشيرت قطن رجالي بـتلاتمية وخمسين جنيه، ومتاح. عايز أحجزهولك؟
+
+👤 استلام من المحل، اسمي كريم وتليفوني ٠١٠٠٠٠٠٠٠٠٠
+🤖 الطلب رقم MNZ-000003، الإجمالي تلاتمية وخمسين جنيه. هنكلمك للتأكيد.
+```
+
+## Why this is worth building
+
+Millions of small shops in Egypt take orders on a phone that nobody can answer
+while they are serving a customer. A missed call is a lost sale, and the caller
+has no way to check a price at 10pm.
+
+This agent runs against the shop's existing product and stock data, so it answers
+with the truth as of that minute, and it writes the order back where the shop can
+see it.
+
+The data model is not a toy. It is shaped like the inventory in
+[Manzoma](https://manzoma.online), the offline-first POS/ERP the author built and
+runs in two Egyptian shops: products, a size × colour variant matrix, stock per
+variant, prices in EGP, and the Egyptian trading week. **The voice agent is new
+work for this hackathon.** It is not a shipped Manzoma feature, and no real
+merchant's data is in this repository — the seed shop is synthetic demo data.
+
+## How it works
+
+```
+   caller
+     │  PSTN
+     ▼
+ Twilio phone number
+     │  POST /twiml            → TwiML: <Connect><ConversationRelay>
+     ▼
+ Twilio Conversation Relay  ── STT (Deepgram nova-3, ar-EG)
+     │                          TTS (Google ar-XA)
+     │  wss://  text in / text out
+     ▼
+ this server (Node + TypeScript)
+     │
+     ├── AgentCore ──── LLM turn (tool calling)
+     │        │
+     │        └── tools: search_products, check_stock, get_shop_hours,
+     │                  create_order, get_order_status, handoff_to_human
+     │
+     └── SQLite: products, variants (size×colour), stock, shop_hours, orders
+```
+
+Twilio owns the audio: speech recognition, speech synthesis, turn-taking and
+barge-in. This server only ever sees text, which is why the whole agent can be
+developed and tested without a phone (see `npm run simulate`).
+
+## Quick start — no Twilio account, no API key
+
+```bash
+npm install
+npm run simulate
+```
+
+That runs the real agent, the real tools and the real database, with a
+deterministic offline brain (`LLM_PROVIDER=mock`) so nothing is needed but Node.
+Try:
+
+- `بكام التيشيرت القطن؟` — price from the catalogue
+- `عندكوا بنطلون جينز مقاس 32 كحلي؟` — a size that is genuinely sold out
+- `عايز أحجز تيشيرت قطن مقاس L أبيض` — then `استلام من المحل، اسمي كريم`
+- `المحل مفتوح دلوقتي؟` — hours, computed in Cairo time
+
+Other entry points:
+
+```bash
+npm test                       # 21 tests: data, agent, streaming LLM, transport
+npm run simulate -- --script   # fixed conversation, for CI
+npm run seed                   # rebuild the shop data
+```
+
+## Running it on a real phone
+
+1. **Upgrade your Twilio account.** Conversation Relay does not exist on trial
+   accounts. A hackathon promo code covers this; see `docs/SUBMISSION-CHECKLIST.md`.
+2. **Buy a number** with Voice enabled (a US local number is fine and its first
+   month is free after upgrading; callers in Egypt pay their own international rate).
+3. **Expose the server.** Any HTTPS tunnel works:
+   ```bash
+   cloudflared tunnel --url http://localhost:3000     # no account needed
+   ```
+4. **Configure.** Copy `.env.example` to `.env` and set `PUBLIC_HOST` to the tunnel
+   host (no `https://`, no trailing slash).
+5. **Start.** `npm run dev`
+6. **Point the number at it.** Twilio Console → Phone Numbers → your number →
+   Voice configuration → *A call comes in* → Webhook → `https://<PUBLIC_HOST>/twiml`
+   → HTTP POST.
+7. **Call it.** Say `بكام التيشيرت القطن؟`
+
+`http://localhost:3000/dashboard` shows calls and orders as they land.
+
+## Configuration
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PUBLIC_HOST` | — | Host Twilio reaches you on. Required for real calls. |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | — | Only needed for signature validation. |
+| `VOICE_LANG` | `ar-EG` | BCP-47 language for both STT and TTS. |
+| `VOICE_STT_PROVIDER` | `Deepgram` | `Deepgram` or `Google`. |
+| `VOICE_STT_MODEL` | `nova-3-general` | Google cannot do `ar-EG` on `telephony`; use `long`. |
+| `VOICE_TTS_PROVIDER` | `Google` | `Google`, `Amazon` or `ElevenLabs`. |
+| `VOICE_TTS_VOICE` | `ar-XA-Wavenet-B` | Any voice ID from Twilio's TTS list. |
+| `WELCOME_GREETING` | Arabic greeting | Spoken the moment the call connects. |
+| `LLM_PROVIDER` | `mock` | `mock`, `groq`, `gemini`, `openai`, `ollama`. |
+| `LLM_MODEL` | provider default | Override the model ID. |
+| `LLM_API_KEY` | — | Not needed for `mock`. |
+| `MAX_TOOL_ROUNDS` | `4` | LLM↔tool round trips per caller turn. |
+| `VALIDATE_WEBHOOK` / `VALIDATE_WS` | `false` | Turn on `X-Twilio-Signature` checks. |
+
+## Choosing a brain
+
+`mock` is offline and deterministic — good for building, useless for a demo.
+
+For a real call, two free options:
+
+- **Groq** (`LLM_PROVIDER=groq`, `llama-3.3-70b-versatile`): very fast, free tier,
+  OpenAI-compatible, streams tokens so the caller hears the first word sooner.
+- **Gemini** (`LLM_PROVIDER=gemini`, `gemini-3.5-flash-lite`): free tier, stronger
+  Arabic. Does not stream here, so replies land in one piece.
+
+Both rate-limit. The client retries on 429 rather than dropping the caller, but a
+free tier is a free tier: if a demo call gets throttled, that is why. Run
+`npm run models` to list what your key can actually use — model IDs change.
+
+## The Arabic problem
+
+Arabic is not one of Conversation Relay's documented default languages, so every
+voice setting is written out explicitly in `src/twiml.ts` instead of relying on a
+default. What is verified and what is not:
+
+- **Verified from Twilio's docs:** Conversation Relay accepts `transcriptionLanguage`
+  and `ttsLanguage` as BCP-47 codes; Google TTS exposes Arabic voices
+  (`ar-XA-Standard-*`, `ar-XA-Wavenet-*`, `ar-XA-Chirp3-HD-*`); Google's STT does
+  **not** support `ar-EG` on the `telephony` model; Deepgram's own documentation
+  lists `ar-EG` for nova-3.
+- **Not verified:** that Conversation Relay accepts `ar-EG` end to end on either
+  provider. Twilio does not publish a language list for Conversation Relay itself.
+  The first real call answers this in ten seconds — see
+  `docs/BUILD-PLAN.md` § *The Arabic risk* for the exact probe and the fallback.
+
+Because the speech layer is Twilio's, a bad answer here does not invalidate the
+agent: `AgentCore` takes text and returns text, so swapping Conversation Relay for
+Media Streams plus your own STT/TTS changes one file, not the product.
+
+## What works, what is stubbed
+
+**Works** (covered by `npm test`): Arabic text normalisation and product search;
+stock lookup across the size × colour matrix; sold-out detection; Cairo-time
+opening hours; transactional order writing that refuses to over-sell; the agent's
+tool loop; the streaming OpenAI-compatible LLM client; TwiML generation; the
+Conversation Relay session including interrupts, DTMF and caller silence.
+
+**Stubbed or absent:** no real merchant data (synthetic seed); no payment; no SMS
+confirmation to the customer; `handoff_to_human` ends the AI leg and records the
+reason but does not dial a real extension; no auth on `/dashboard`; English is
+handled by the prompt only, not by switching Twilio's language mid-call.
+
+## Layout
+
+```
+src/
+  server.ts              Express + WebSocket, /twiml, /call-ended, /dashboard
+  twiml.ts               the <ConversationRelay> TwiML, all Arabic settings explicit
+  config.ts              every env var, in one typed place
+  relay/
+    session.ts           one phone call: turns, interrupts, silence, handoff
+    protocol.ts          Twilio's WebSocket message types
+    signature.ts         X-Twilio-Signature validation
+  agent/
+    agent.ts             AgentCore: transport-agnostic tool-calling loop
+    prompt.ts            the Egyptian Arabic system prompt
+    llm/                 mock, OpenAI-compatible (streaming), Gemini
+  tools/                 the six tools the agent can call
+  data/                  schema, seed shop, queries, Arabic normalisation
+docs/
+  BUILD-PLAN.md          architecture, Twilio pieces, risks, timeline
+  DEMO-SCRIPT.md         the 3-minute video, call by call
+  SUBMISSION-CHECKLIST.md Devpost requirements and deadlines
+```
+
+## Security
+
+The TwiML webhook and the WebSocket both accept an `X-Twilio-Signature` check,
+off by default so a tunnel URL mismatch cannot block your first call. Turn both on
+before you submit:
+
+```env
+VALIDATE_WEBHOOK=true
+VALIDATE_WS=true
+```
+
+`/dashboard` has no authentication. It is a local debugging view; do not expose it
+publicly. The agent never reads a caller's card details and stores only the name
+and phone number a caller volunteers.
+
+## License
+
+MIT — see `LICENSE`.
