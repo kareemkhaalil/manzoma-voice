@@ -126,7 +126,7 @@ const checkStockTool: Tool = {
     description:
       'Check whether a product is in stock, optionally for a specific size and/or colour. ' +
       'Use the product_id from search_products. If the caller asked about a size or colour, ' +
-      'pass it here — never guess availability.',
+      'pass it here, never guess availability.',
     parameters: {
       type: 'object',
       properties: {
