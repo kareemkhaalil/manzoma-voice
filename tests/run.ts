@@ -4,6 +4,7 @@
  * Conversation Relay transport, all without a network or a Twilio account.
  */
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import assert from 'node:assert/strict';
 import { openDb, seed } from '../src/data/db';
 import { setDb } from '../src/data/context';
@@ -26,6 +27,8 @@ import { RelaySession } from '../src/relay/session';
 import { isValidSignature, expectedSignature } from '../src/relay/signature';
 import { cairoNow } from '../src/data/time';
 import { missingKeyMessage, resolveApiKey } from '../src/config';
+import { createApp } from '../src/app';
+import { resetPlaygroundSessions } from '../src/playground/handler';
 
 let passed = 0;
 const failures: Array<{ name: string; error: unknown }> = [];
@@ -268,6 +271,90 @@ async function main(): Promise<void> {
     assert.equal(result.toolCalls.length, 1);
     assert.equal(result.toolCalls[0].name, 'check_stock');
     assert.deepEqual(result.toolCalls[0].args, { product_id: 3, size: '32' });
+  });
+
+  console.log('\nPlayground (HTTP, same agent as the phone)');
+
+  const withServer = async (fn: (base: string) => Promise<void>): Promise<void> => {
+    resetPlaygroundSessions();
+    const { app } = createApp();
+    const server = app.listen(0);
+    await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+    const port = (server.address() as AddressInfo).port;
+    try {
+      await fn(`http://127.0.0.1:${port}`);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  };
+
+  await test('serves the playground as an RTL Arabic page', async () => {
+    await withServer(async (base) => {
+      const res = await fetch(`${base}/playground`);
+      const html = await res.text();
+      assert.equal(res.status, 200);
+      assert.match(html, /<html lang="ar" dir="rtl">/);
+      assert.match(html, /api\/playground\/turn/);
+      assert.match(html, /Noto Naskh Arabic/);
+    });
+  });
+
+  await test('runs a full turn through the endpoint and shows the tool trace', async () => {
+    await withServer(async (base) => {
+      const res = await fetch(`${base}/api/playground/turn`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId: 't-1', message: 'بكام التيشيرت القطن؟' }),
+      });
+      const body = (await res.json()) as {
+        reply: string;
+        tools: Array<{ name: string; args: Record<string, unknown>; result: string }>;
+      };
+
+      assert.equal(res.status, 200);
+      assert.match(body.reply, /جنيه/);
+      assert.ok(body.tools.length > 0, 'expected at least one tool call in the trace');
+      assert.equal(body.tools[0].name, 'check_stock');
+      assert.equal(body.tools[0].args.product_id, 1);
+      assert.match(body.tools[0].result, /in_stock/);
+    });
+  });
+
+  await test('keeps conversation state across turns, so an order can be placed', async () => {
+    await withServer(async (base) => {
+      const post = async (message: string) =>
+        (await (
+          await fetch(`${base}/api/playground/turn`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ sessionId: 't-2', message }),
+          })
+        ).json()) as { reply: string; tools: Array<{ name: string }> };
+
+      await post('عايز أحجز تيشيرت قطن مقاس L أبيض');
+      const final = await post('استلام من المحل، اسمي كريم وتليفوني 01000000000');
+
+      assert.ok(final.tools.some((t) => t.name === 'create_order'), 'expected an order to be written');
+      assert.match(final.reply, /MNZ-/);
+    });
+  });
+
+  await test('rejects an empty message and an empty session', async () => {
+    await withServer(async (base) => {
+      const empty = await fetch(`${base}/api/playground/turn`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId: 't-3', message: '   ' }),
+      });
+      assert.equal(empty.status, 400);
+
+      const noSession = await fetch(`${base}/api/playground/turn`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'أهلاً' }),
+      });
+      assert.equal(noSession.status, 400);
+    });
   });
 
   console.log('\nTwiML and transport');
