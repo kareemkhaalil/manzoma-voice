@@ -37,6 +37,15 @@ export function normalizeArabic(input: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * ASCII digits to Arabic-Indic, for text that is read inside an RTL sentence.
+ * "المتاح مقاسات 30، 34، 36" reverses the groups when rendered right to left;
+ * "٣٠، ٣٤، ٣٦" reads in the right order, and TTS says the same numbers.
+ */
+export function toArabicIndicDigits(input: string): string {
+  return input.replace(/[0-9]/g, (d) => ARABIC_INDIC[Number(d)]);
+}
+
 /** Arabic-Indic digits the caller may have used, converted to ASCII. */
 export function toAsciiDigits(input: string): string {
   return input
