@@ -1,5 +1,5 @@
 /**
- * A plain assertion runner — no framework, no config, `npm test` and go.
+ * A plain assertion runner, no framework, no config, `npm test` and go.
  * Covers the data layer, the agent loop, the streaming LLM client and the
  * Conversation Relay transport, all without a network or a Twilio account.
  */
@@ -25,6 +25,7 @@ import { buildConnectTwiml } from '../src/twiml';
 import { RelaySession } from '../src/relay/session';
 import { isValidSignature, expectedSignature } from '../src/relay/signature';
 import { cairoNow } from '../src/data/time';
+import { missingKeyMessage, resolveApiKey } from '../src/config';
 
 let passed = 0;
 const failures: Array<{ name: string; error: unknown }> = [];
@@ -60,6 +61,54 @@ async function main(): Promise<void> {
     assert.equal(piastresToArabicEgp(35000), 'تلاتمية وخمسين جنيه');
     assert.equal(piastresToArabicEgp(145000), 'ألف وربعمية وخمسين جنيه');
     assert.equal(piastresToArabicEgp(200000), 'ألفين جنيه');
+  });
+
+  console.log('\nProvider keys');
+  await test('reads the key from the provider-specific variable', () => {
+    assert.deepEqual(resolveApiKey({ GROQ_API_KEY: 'gsk_abc' }, 'groq'), {
+      key: 'gsk_abc',
+      source: 'GROQ_API_KEY',
+    });
+  });
+
+  await test('still accepts LLM_API_KEY as the generic alias', () => {
+    assert.deepEqual(resolveApiKey({ LLM_API_KEY: 'generic' }, 'groq'), {
+      key: 'generic',
+      source: 'LLM_API_KEY',
+    });
+    assert.equal(resolveApiKey({ LLM_API_KEY: 'generic' }, 'gemini').key, 'generic');
+    assert.equal(resolveApiKey({ LLM_API_KEY: 'generic' }, 'openai').key, 'generic');
+  });
+
+  await test('the documented provider name wins when both are set', () => {
+    const resolved = resolveApiKey({ GROQ_API_KEY: 'from-groq', LLM_API_KEY: 'from-generic' }, 'groq');
+    assert.equal(resolved.key, 'from-groq');
+    assert.equal(resolved.source, 'GROQ_API_KEY');
+  });
+
+  await test('accepts both Gemini variable names', () => {
+    assert.equal(resolveApiKey({ GEMINI_API_KEY: 'g1' }, 'gemini').source, 'GEMINI_API_KEY');
+    assert.equal(resolveApiKey({ GOOGLE_API_KEY: 'g2' }, 'gemini').source, 'GOOGLE_API_KEY');
+  });
+
+  await test('ignores blank and whitespace-only keys', () => {
+    assert.equal(resolveApiKey({ GROQ_API_KEY: '   ', LLM_API_KEY: 'real' }, 'groq').key, 'real');
+    assert.equal(resolveApiKey({ GROQ_API_KEY: '' }, 'groq').key, '');
+  });
+
+  await test('mock and ollama need no key', () => {
+    assert.equal(resolveApiKey({}, 'mock').key, '');
+    assert.equal(resolveApiKey({}, 'ollama').key, '');
+  });
+
+  await test('the error names every variable that would have worked', () => {
+    const message = missingKeyMessage('groq');
+    assert.match(message, /GROQ_API_KEY/);
+    assert.match(message, /LLM_API_KEY/);
+    assert.match(message, /LLM_PROVIDER=groq/);
+    // Gemini has two provider names plus the alias.
+    assert.match(missingKeyMessage('gemini'), /GEMINI_API_KEY/);
+    assert.match(missingKeyMessage('gemini'), /GOOGLE_API_KEY/);
   });
 
   console.log('\nShop data');
