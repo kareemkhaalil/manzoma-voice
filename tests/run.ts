@@ -21,6 +21,7 @@ import {
 import { AgentCore } from '../src/agent/agent';
 import { MockProvider } from '../src/agent/llm/mock';
 import { OpenAiCompatibleProvider } from '../src/agent/llm/openai-compatible';
+import { looksLikeMissingModel, pickModel } from '../src/agent/llm/model-selection';
 import { TOOL_SPECS } from '../src/tools';
 import { buildConnectTwiml } from '../src/twiml';
 import { RelaySession } from '../src/relay/session';
@@ -271,6 +272,110 @@ async function main(): Promise<void> {
     assert.equal(result.toolCalls.length, 1);
     assert.equal(result.toolCalls[0].name, 'check_stock');
     assert.deepEqual(result.toolCalls[0].args, { product_id: 3, size: '32' });
+  });
+
+  console.log('\nModel selection (retired model IDs)');
+
+  await test('keeps the configured model when the provider still has it', () => {
+    const pick = pickModel({
+      configured: 'openai/gpt-oss-120b',
+      available: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+      preferred: ['openai/gpt-oss-120b'],
+    });
+    assert.equal(pick?.model, 'openai/gpt-oss-120b');
+    assert.equal(pick?.changed, false);
+  });
+
+  await test('replaces a retired model with the first preferred one that exists', () => {
+    const pick = pickModel({
+      configured: 'llama-3.3-70b-versatile',
+      available: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'whisper-large-v3'],
+      preferred: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+    });
+    assert.equal(pick?.model, 'openai/gpt-oss-120b');
+    assert.equal(pick?.changed, true);
+    assert.equal(pick?.missing, 'llama-3.3-70b-versatile');
+  });
+
+  await test('falls back to whatever exists when no preference matches', () => {
+    const pick = pickModel({
+      configured: 'dead-model',
+      available: ['some-new-model', 'another'],
+      preferred: ['openai/gpt-oss-120b'],
+    });
+    assert.equal(pick?.model, 'some-new-model');
+    assert.equal(pick?.changed, true);
+  });
+
+  await test('returns nothing when the provider lists no models', () => {
+    assert.equal(pickModel({ configured: 'x', available: [], preferred: ['y'] }), undefined);
+  });
+
+  await test('tells a retired model apart from a bad key', () => {
+    const groq404 = JSON.stringify({
+      error: {
+        message: 'The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.',
+        type: 'invalid_request_error',
+        code: 'model_not_found',
+      },
+    });
+    assert.equal(looksLikeMissingModel(404, groq404), true);
+    assert.equal(looksLikeMissingModel(401, '{"error":{"message":"Invalid API Key"}}'), false);
+    assert.equal(looksLikeMissingModel(429, '{"error":{"message":"rate limit"}}'), false);
+  });
+
+  await test('recovers from a retired model against a stubbed provider', async () => {
+    const RETIRED = 'llama-3.3-70b-versatile';
+    const seen: string[] = [];
+    const server = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        if (req.url?.endsWith('/models')) {
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ data: [{ id: 'openai/gpt-oss-120b' }, { id: 'openai/gpt-oss-20b' }] }));
+          return;
+        }
+        const asked = JSON.parse(raw || '{}').model as string;
+        seen.push(asked);
+        if (asked === RETIRED) {
+          res.statusCode = 404;
+          res.setHeader('content-type', 'application/json');
+          res.end(
+            JSON.stringify({
+              error: { message: `The model \`${RETIRED}\` does not exist or you do not have access to it.`, code: 'model_not_found' },
+            })
+          );
+          return;
+        }
+        res.setHeader('content-type', 'text/event-stream');
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'أهلاً' } }] })}\n\n`);
+        res.write('data: [DONE]\n\n');
+        res.end();
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const port = (server.address() as AddressInfo).port;
+
+    const provider = new OpenAiCompatibleProvider({
+      name: 'stub',
+      baseUrl: `http://127.0.0.1:${port}`,
+      apiKey: 'test',
+      model: RETIRED,
+      preferredModels: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+    });
+
+    const result = await provider.runTurn({
+      messages: [{ role: 'user', content: 'أهلاً' }],
+      tools: [],
+    });
+
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+
+    assert.equal(result.text, 'أهلاً');
+    assert.equal(provider.currentModel, 'openai/gpt-oss-120b');
+    assert.deepEqual(seen, [RETIRED, 'openai/gpt-oss-120b']);
   });
 
   console.log('\nPlayground (HTTP, same agent as the phone)');
