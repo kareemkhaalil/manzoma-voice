@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
  * Twilio request signature (the same scheme for webhooks and for the WebSocket
  * upgrade): base64(HMAC-SHA1(authToken, url + sortedFormParams)).
  *
- * Off by default while you bring up your first call — a tunnel URL that does not
+ * Off by default while you bring up your first call, a tunnel URL that does not
  * exactly match what Twilio signed will reject every request, and that is a
  * miserable thing to debug at 2am. Turn it on before you submit; see README.
  */

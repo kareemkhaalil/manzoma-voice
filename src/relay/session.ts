@@ -61,8 +61,7 @@ export class RelaySession {
         console.error(`[relay] error from Twilio: ${msg.description}`);
         break;
       case 'info':
-        // config-updated tells us which provider the call actually landed on —
-        // the fastest way to see whether Arabic STT/TTS really came up.
+        // config-updated tells us which provider the call actually landed on, // the fastest way to see whether Arabic STT/TTS really came up.
         console.log(`[relay] info ${msg.name}: ${JSON.stringify(msg.value)}`);
         break;
       default:
