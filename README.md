@@ -181,12 +181,27 @@ reading and for showing.
 
 For a real call, two free options:
 
-- **Groq** (`LLM_PROVIDER=groq`, `GROQ_API_KEY`, model `llama-3.3-70b-versatile`):
+- **Groq** (`LLM_PROVIDER=groq`, `GROQ_API_KEY`, model `openai/gpt-oss-120b`):
   very fast, free tier, OpenAI-compatible, streams tokens so the caller hears the
   first word sooner.
 - **Gemini** (`LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, model
   `gemini-3.5-flash-lite`): free tier, stronger Arabic. Does not stream here, so
   replies land in one piece.
+
+**Model IDs get retired, and this app assumes that.** Groq shut down
+`llama-3.3-70b-versatile` and `llama-3.1-8b-instant` on 16 August 2026, so an
+older copy of this repo fails with a 404 that reads like a bad API key. The
+default here is their stated replacement, `openai/gpt-oss-120b`. If a model you
+pinned disappears, the app asks the provider what it actually has, switches to a
+working one, logs the change, and finishes the call instead of dying mid-turn. To
+see what your key can use right now:
+
+```bash
+npm run models
+```
+
+or open `https://api.groq.com/openai/v1/models` with your key. Pin a model with
+`LLM_MODEL` only when you need a specific one.
 
 The key goes in the variable your provider's dashboard calls it. `LLM_API_KEY`
 works too, for any of them. Set one, not both, if you set both, the provider's
