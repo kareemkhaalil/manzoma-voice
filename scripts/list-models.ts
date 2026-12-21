@@ -1,6 +1,6 @@
 /**
  * Print the model IDs your key can actually use. Run this whenever a model name
- * in .env stops working — providers rename and retire models, and a stale name
+ * in .env stops working, providers rename and retire models, and a stale name
  * looks exactly like a broken app.
  */
 import { config } from '../src/config';
@@ -16,7 +16,7 @@ const BASES: Record<string, string> = {
 async function main(): Promise<void> {
   const provider = config.llm.provider;
   if (provider === 'mock') {
-    console.log('LLM_PROVIDER=mock — nothing to list. Set groq or gemini in .env.');
+    console.log('LLM_PROVIDER=mock, nothing to list. Set groq or gemini in .env.');
     return;
   }
   if (!config.llm.apiKey && provider !== 'ollama') {

@@ -68,7 +68,7 @@ async function main(): Promise<void> {
   const db = getDb();
   const llm = createProvider();
 
-  console.log(`\n  Manzoma Voice — text simulator`);
+  console.log(`\n  Manzoma Voice, text simulator`);
   console.log(`  brain: ${describeProvider()}`);
   console.log(`  db:    ${config.dbPath}`);
   console.log(`  (no Twilio, no audio: everything else is the real thing)\n`);
