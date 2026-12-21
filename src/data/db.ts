@@ -40,7 +40,7 @@ export function openDb(dbPath: string): Db {
 
   // First-run insurance: on a fresh clone the data/ directory may be missing or
   // half-created (Windows is especially fussy about this), and the WASM VFS then
-  // fails with SQLITE_CANTOPEN — "unable to open database file". Create the
+  // fails with SQLITE_CANTOPEN, "unable to open database file". Create the
   // directory and try once more before giving up.
   const attempt = (): Db => {
     const db = new Database(dbPath);
@@ -66,7 +66,7 @@ export function isSeeded(db: Db): boolean {
 
 /**
  * Runs fn inside a transaction. BEGIN/COMMIT/ROLLBACK by hand because this
- * driver has no transaction helper — and because an order that fails half way
+ * driver has no transaction helper, and because an order that fails half way
  * through must leave nothing behind.
  */
 export function tx<T>(db: Db, fn: () => T): T {

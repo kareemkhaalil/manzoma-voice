@@ -75,7 +75,7 @@ export interface OrderItemRow {
 
 /**
  * Words that carry no product meaning in a shop question. A caller asks
- * "بكام التيشيرت القطن؟" and the catalogue says "تيشيرت قطن رجالي" — without
+ * "بكام التيشيرت القطن؟" and the catalogue says "تيشيرت قطن رجالي", without
  * stripping both the question words and the Arabic definite article "ال", every
  * single-word match fails.
  */
