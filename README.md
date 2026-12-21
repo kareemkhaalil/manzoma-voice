@@ -1,4 +1,4 @@
-# Manzoma Voice — an Arabic phone agent that answers for a real shop
+# Manzoma Voice, an Arabic phone agent that answers for a real shop
 
 A customer calls a clothing shop in Damietta, Egypt. The shop has no receptionist.
 The phone answers in Egyptian Arabic, says what a shirt costs, tells them the navy
@@ -39,7 +39,7 @@ The data model is not a toy. It is shaped like the inventory in
 runs in two Egyptian shops: products, a size × colour variant matrix, stock per
 variant, prices in EGP, and the Egyptian trading week. **The voice agent is new
 work for this hackathon.** It is not a shipped Manzoma feature, and no real
-merchant's data is in this repository — the seed shop is synthetic demo data.
+merchant's data is in this repository, the seed shop is synthetic demo data.
 
 ## How it works
 
@@ -82,7 +82,7 @@ fails on a machine without a C++ toolset. SQLite here is `node-sqlite3-wasm`,
 the same SQLite compiled to WebAssembly with direct file access, so a fresh
 clone installs the same way on Windows, macOS and Linux.
 
-## Quick start — no Twilio account, no API key
+## Quick start: no Twilio account, no API key
 
 ```bash
 npm install
@@ -93,10 +93,10 @@ That runs the real agent, the real tools and the real database, with a
 deterministic offline brain (`LLM_PROVIDER=mock`) so nothing is needed but Node.
 Try:
 
-- `بكام التيشيرت القطن؟` — price from the catalogue
-- `عندكوا بنطلون جينز مقاس 32 كحلي؟` — a size that is genuinely sold out
-- `عايز أحجز تيشيرت قطن مقاس L أبيض` — then `استلام من المحل، اسمي كريم`
-- `المحل مفتوح دلوقتي؟` — hours, computed in Cairo time
+- `بكام التيشيرت القطن؟`, price from the catalogue
+- `عندكوا بنطلون جينز مقاس 32 كحلي؟`, a size that is genuinely sold out
+- `عايز أحجز تيشيرت قطن مقاس L أبيض`, then `استلام من المحل، اسمي كريم`
+- `المحل مفتوح دلوقتي؟`, hours, computed in Cairo time
 
 Other entry points:
 
@@ -130,8 +130,8 @@ npm run seed                   # rebuild the shop data
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `PUBLIC_HOST` | — | Host Twilio reaches you on. Required for real calls. |
-| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | — | Only needed for signature validation. |
+| `PUBLIC_HOST` |, | Host Twilio reaches you on. Required for real calls. |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` |, | Only needed for signature validation. |
 | `VOICE_LANG` | `ar-EG` | BCP-47 language for both STT and TTS. |
 | `VOICE_STT_PROVIDER` | `Deepgram` | `Deepgram` or `Google`. |
 | `VOICE_STT_MODEL` | `nova-3-general` | Google cannot do `ar-EG` on `telephony`; use `long`. |
@@ -140,24 +140,32 @@ npm run seed                   # rebuild the shop data
 | `WELCOME_GREETING` | Arabic greeting | Spoken the moment the call connects. |
 | `LLM_PROVIDER` | `mock` | `mock`, `groq`, `gemini`, `openai`, `ollama`. |
 | `LLM_MODEL` | provider default | Override the model ID. |
-| `LLM_API_KEY` | — | Not needed for `mock`. |
+| `GROQ_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY` |, | The key, under the name your provider's dashboard uses. |
+| `LLM_API_KEY` |, | Same key under a generic name, for any provider or a custom endpoint. Set only one; the provider's own name wins. Not needed for `mock`. |
 | `MAX_TOOL_ROUNDS` | `4` | LLM↔tool round trips per caller turn. |
 | `VALIDATE_WEBHOOK` / `VALIDATE_WS` | `false` | Turn on `X-Twilio-Signature` checks. |
 
 ## Choosing a brain
 
-`mock` is offline and deterministic — good for building, useless for a demo.
+`mock` is offline and deterministic, good for building, useless for a demo.
 
 For a real call, two free options:
 
-- **Groq** (`LLM_PROVIDER=groq`, `llama-3.3-70b-versatile`): very fast, free tier,
-  OpenAI-compatible, streams tokens so the caller hears the first word sooner.
-- **Gemini** (`LLM_PROVIDER=gemini`, `gemini-3.5-flash-lite`): free tier, stronger
-  Arabic. Does not stream here, so replies land in one piece.
+- **Groq** (`LLM_PROVIDER=groq`, `GROQ_API_KEY`, model `llama-3.3-70b-versatile`):
+  very fast, free tier, OpenAI-compatible, streams tokens so the caller hears the
+  first word sooner.
+- **Gemini** (`LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, model
+  `gemini-3.5-flash-lite`): free tier, stronger Arabic. Does not stream here, so
+  replies land in one piece.
+
+The key goes in the variable your provider's dashboard calls it. `LLM_API_KEY`
+works too, for any of them. Set one, not both, if you set both, the provider's
+own name wins. A missing key fails with an error that names every variable that
+would have worked, rather than one you did not set.
 
 Both rate-limit. The client retries on 429 rather than dropping the caller, but a
 free tier is a free tier: if a demo call gets throttled, that is why. Run
-`npm run models` to list what your key can actually use — model IDs change.
+`npm run models` to list what your key can actually use, model IDs change.
 
 ## The Arabic problem
 
@@ -172,7 +180,7 @@ default. What is verified and what is not:
   lists `ar-EG` for nova-3.
 - **Not verified:** that Conversation Relay accepts `ar-EG` end to end on either
   provider. Twilio does not publish a language list for Conversation Relay itself.
-  The first real call answers this in ten seconds — see
+  The first real call answers this in ten seconds, see
   `docs/BUILD-PLAN.md` § *The Arabic risk* for the exact probe and the fallback.
 
 Because the speech layer is Twilio's, a bad answer here does not invalidate the
@@ -238,14 +246,21 @@ input` and re-clone, or run the TypeScript directly: `npx tsx scripts/simulate.t
 **The agent answers but the caller hears nothing on a real call.** Check the
 `config-updated` line in the server log: it prints the STT/TTS settings the
 Conversation Relay session actually adopted. A wrong voice ID ends the session
-with error 64106 rather than silence, so silence is usually a tunnel problem —
-confirm `PUBLIC_HOST` matches the URL Twilio is posting to.
+with error 64106 rather than silence, so silence is usually a tunnel problem, confirm `PUBLIC_HOST` matches the URL Twilio is posting to.
 
 **`npm test` finds no tests.** It cannot: `npm test` runs the explicit file
 `tests/run.ts` through `tsx`, with no glob expansion, so it behaves identically
 in PowerShell, cmd and bash.
 
 ## Security
+
+**Never put a real API key in a chat, a commit, an issue or a screenshot.** Not to
+me, not to a teammate, not in a bug report. Keys belong in `.env`, which is
+gitignored, check before you paste: `git status` should never list `.env`. If a
+key does leak into a commit, a gist or a chat, rotate it at the provider
+immediately; deleting the message does not un-leak it, and a key that reached a
+public repository should be treated as compromised within minutes. This is also
+why the demo video should not show a terminal with `.env` open.
 
 The TwiML webhook and the WebSocket both accept an `X-Twilio-Signature` check,
 off by default so a tunnel URL mismatch cannot block your first call. Turn both on
@@ -262,4 +277,4 @@ and phone number a caller volunteers.
 
 ## License
 
-MIT — see `LICENSE`.
+MIT, see `LICENSE`.
