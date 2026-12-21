@@ -61,12 +61,26 @@ merchant's data is in this repository — the seed shop is synthetic demo data.
      │        └── tools: search_products, check_stock, get_shop_hours,
      │                  create_order, get_order_status, handoff_to_human
      │
-     └── SQLite: products, variants (size×colour), stock, shop_hours, orders
+     └── SQLite (WebAssembly): products, variants (size×colour), stock,
+         shop_hours, orders
 ```
 
 Twilio owns the audio: speech recognition, speech synthesis, turn-taking and
 barge-in. This server only ever sees text, which is why the whole agent can be
 developed and tested without a phone (see `npm run simulate`).
+
+## Requirements
+
+- **Node.js 20, 22 or 24** (pinned as `>=20 <26` in `package.json`).
+- Nothing else. No C++ compiler, no Visual Studio Build Tools, no Python, no
+  node-gyp. Every dependency is pure JavaScript or WebAssembly, including SQLite.
+
+That last point is deliberate. The first version of this repo used
+`better-sqlite3`, a native module: it works until the day no prebuilt binary
+exists for your Node version, and then `npm install` drops into `node-gyp` and
+fails on a machine without a C++ toolset. SQLite here is `node-sqlite3-wasm`,
+the same SQLite compiled to WebAssembly with direct file access, so a fresh
+clone installs the same way on Windows, macOS and Linux.
 
 ## Quick start — no Twilio account, no API key
 
@@ -167,7 +181,8 @@ Media Streams plus your own STT/TTS changes one file, not the product.
 
 ## What works, what is stubbed
 
-**Works** (covered by `npm test`): Arabic text normalisation and product search;
+**Works** (covered by `npm test`, which runs on Windows, macOS and Linux with no
+compiler): Arabic text normalisation and product search;
 stock lookup across the size × colour matrix; sold-out detection; Cairo-time
 opening hours; transactional order writing that refuses to over-sell; the agent's
 tool loop; the streaming OpenAI-compatible LLM client; TwiML generation; the
@@ -200,6 +215,35 @@ docs/
   DEMO-SCRIPT.md         the 3-minute video, call by call
   SUBMISSION-CHECKLIST.md Devpost requirements and deadlines
 ```
+
+## Troubleshooting
+
+**`npm install` fails while building a native module.** You are on an old copy of
+this repo. The symptom is `better-sqlite3`, `node-gyp`, `prebuild-install`, or a
+message about `MSB8020` / "Microsoft Visual C++ Redistributable" / "gyp ERR!
+find VS". Nothing in this project compiles anything any more: run
+`npm install` again from the current `package.json` and it will not happen. If
+you have a stale `package-lock.json` from before, delete it and reinstall.
+
+**`unable to open database file` on the first run.** The `data/` directory was
+missing or not writable. The app creates it and retries once; if it still fails,
+check that the folder the repo sits in is writable (Windows: not inside
+`Program Files` or a OneDrive folder that is still syncing).
+
+**`npm run simulate` prints `$'
+': command not found` or similar.** The checkout
+has Windows line endings on the shell scripts. `git config --global core.autocrlf
+input` and re-clone, or run the TypeScript directly: `npx tsx scripts/simulate.ts`.
+
+**The agent answers but the caller hears nothing on a real call.** Check the
+`config-updated` line in the server log: it prints the STT/TTS settings the
+Conversation Relay session actually adopted. A wrong voice ID ends the session
+with error 64106 rather than silence, so silence is usually a tunnel problem —
+confirm `PUBLIC_HOST` matches the URL Twilio is posting to.
+
+**`npm test` finds no tests.** It cannot: `npm test` runs the explicit file
+`tests/run.ts` through `tsx`, with no glob expansion, so it behaves identically
+in PowerShell, cmd and bash.
 
 ## Security
 
