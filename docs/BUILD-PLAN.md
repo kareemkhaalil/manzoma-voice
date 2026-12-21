@@ -135,12 +135,15 @@ interruptions).
 | Option | Free tier | Arabic | Streaming | Verdict |
 | --- | --- | --- | --- | --- |
 | `mock` (built in) | n/a | n/a | n/a | Build and test only. Deterministic keyword matching. |
-| Groq `llama-3.3-70b-versatile` | yes, no card | good | yes | **Default recommendation.** Fastest to a natural-feeling call. |
+| Groq `openai/gpt-oss-120b` | yes, no card | good | yes | **Default recommendation.** Fastest to a natural-feeling call. Replaces `llama-3.3-70b-versatile`, retired 16 Aug 2026. |
 | Gemini `gemini-3.5-flash-lite` | yes, 500 req/day | stronger | no (in this client) | Better Arabic, one-piece replies. |
 | OpenAI / Ollama | no / local |, | yes | Both supported by the same client; not needed here. |
 
-Model IDs move. `npm run models` lists what your key can use; keep the ID in
-`.env`, not in code.
+Model IDs move, and they move out from under you: Groq retired
+`llama-3.3-70b-versatile` and `llama-3.1-8b-instant` on 16 Aug 2026. `npm run
+models` lists what your key can use; keep the ID in `.env`, not in code. If a
+pinned model vanishes mid-demo, the provider asks for the current list, switches
+to a working model, and logs it, rather than failing the call.
 
 A phone turn is roughly one request, so 500 requests/day is a few hundred turns, enough to build, not enough to leave running for two weeks of judging. That is a
 reason to prefer Groq for the deployed demo and Gemini for writing the prompt.
