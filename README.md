@@ -101,10 +101,40 @@ Try:
 Other entry points:
 
 ```bash
-npm test                       # 21 tests: data, agent, streaming LLM, transport
+npm test                       # 32 tests: data, agent, LLM client, HTTP endpoint, transport
 npm run simulate -- --script   # fixed conversation, for CI
 npm run seed                   # rebuild the shop data
 ```
+
+## Try it in a browser
+
+```bash
+npm run dev
+```
+
+Then open **http://localhost:3000/playground**
+
+Type like a caller. Under every reply you get the tools that fired on that turn,
+with their arguments and what they returned:
+
+```
+check_stock({"product_id":3,"size":"32","color":"كحلي"})  →  in_stock: false  name_ar: بنطلون جينز رجالي
+```
+
+That trace is the point. It is how you see the agent doing work rather than
+guessing, and it is the fastest way to tell a wrong answer from a wrong tool call.
+
+The page posts to `/api/playground/turn`, which is a thin wrapper around the same
+`AgentCore`, the same six tools and the same SQLite file the phone line uses. Both
+the phone path and this page build their conversation through one factory
+(`src/agent/runtime.ts`), so they cannot drift apart: what you read here is what a
+caller hears. It needs no Twilio credentials, and it keeps working once Twilio is
+configured.
+
+It exists because an Arabic speaker cannot read Arabic transcripts in a Windows
+console, where the characters come out as boxes or mojibake. The terminal
+simulator is still there for CI and for `--text` one-liners; the browser is for
+reading and for showing.
 
 ## Running it on a real phone
 
@@ -205,7 +235,9 @@ handled by the prompt only, not by switching Twilio's language mid-call.
 
 ```
 src/
-  server.ts              Express + WebSocket, /twiml, /call-ended, /dashboard
+  app.ts                 every HTTP route: /twiml, /call-ended, /health,
+                         /dashboard, /playground, /api/playground/turn
+  server.ts              binds the app, adds the Conversation Relay WebSocket
   twiml.ts               the <ConversationRelay> TwiML, all Arabic settings explicit
   config.ts              every env var, in one typed place
   relay/
@@ -214,8 +246,12 @@ src/
     signature.ts         X-Twilio-Signature validation
   agent/
     agent.ts             AgentCore: transport-agnostic tool-calling loop
+    runtime.ts           the one place a conversation is created (phone + page)
     prompt.ts            the Egyptian Arabic system prompt
     llm/                 mock, OpenAI-compatible (streaming), Gemini
+  playground/
+    page.ts              the /playground page: RTL, no build step, no CDN
+    handler.ts           POST /api/playground/turn: session store + tool trace
   tools/                 the six tools the agent can call
   data/                  schema, seed shop, queries, Arabic normalisation
 docs/
