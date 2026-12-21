@@ -1,5 +1,5 @@
 import type { Db } from '../data/db';
-import { piastresToArabicEgp, toAsciiDigits } from '../data/arabic';
+import { piastresToArabicEgp, toArabicIndicDigits, toAsciiDigits } from '../data/arabic';
 import {
   StockError,
   colorsInStock,
@@ -159,7 +159,7 @@ const checkStockTool: Tool = {
         price_ar: priceAr,
         sizes_available: sizesInStock(all),
         colors_available: colorsInStock(all),
-        summaryAr: `${product.name_ar} مش موجود بالمقاس أو اللون ده. المتاح: مقاسات ${sizesInStock(all).join('، ')}، ألوان ${colorsInStock(all).join('، ')}.`,
+        summaryAr: `${product.name_ar} مش موجود بالمقاس أو اللون ده. المتاح: مقاسات ${toArabicIndicDigits(sizesInStock(all).join('، '))}، ألوان ${colorsInStock(all).join('، ')}.`,
       };
     }
 
@@ -180,7 +180,7 @@ const checkStockTool: Tool = {
         variants,
         sizes_available: sizesInStock(all),
         colors_available: colorsInStock(all),
-        summaryAr: `${product.name_ar} بـ${priceAr}، بس ${size ? `مقاس ${size}` : 'اللي انت عايزه'}${color ? ` باللون ${color}` : ''} خلص. المتاح مقاسات ${sizesInStock(all).join('، ')}.`,
+        summaryAr: `${product.name_ar} بـ${priceAr}، بس ${size ? `مقاس ${toArabicIndicDigits(size)}` : 'اللي انت عايزه'}${color ? ` باللون ${color}` : ''} خلص. المتاح مقاسات ${toArabicIndicDigits(sizesInStock(all).join('، '))}.`,
         hint_ar: 'اقترح المقاس أو اللون المتاح لو مناسب للعميل.',
         alternative_variant_id: alternative?.id,
       };
