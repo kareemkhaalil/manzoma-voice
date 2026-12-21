@@ -1,4 +1,4 @@
-import { config, type LlmProviderName } from '../../config';
+import { config, missingKeyMessage, type LlmProviderName } from '../../config';
 import { GeminiProvider } from './gemini';
 import { MockProvider } from './mock';
 import { OpenAiCompatibleProvider } from './openai-compatible';
@@ -26,7 +26,7 @@ export function createProvider(): LlmProvider {
 
   if (provider === 'gemini') {
     if (!apiKey) {
-      throw new Error('LLM_PROVIDER=gemini needs LLM_API_KEY. Get one at https://aistudio.google.com/apikey');
+      throw new Error(`${missingKeyMessage('gemini')} Get one at https://aistudio.google.com/apikey`);
     }
     return new GeminiProvider({ apiKey, model: model || DEFAULT_MODELS.gemini, baseUrl });
   }
@@ -35,7 +35,7 @@ export function createProvider(): LlmProvider {
   if (!base) throw new Error(`unknown LLM_PROVIDER "${provider}"`);
 
   if (provider !== 'ollama' && !apiKey) {
-    throw new Error(`LLM_PROVIDER=${provider} needs LLM_API_KEY.`);
+    throw new Error(missingKeyMessage(provider));
   }
 
   return new OpenAiCompatibleProvider({
@@ -47,9 +47,10 @@ export function createProvider(): LlmProvider {
 }
 
 export function describeProvider(): string {
-  const { provider, model } = config.llm;
-  if (provider === 'mock') return 'mock (offline, deterministic — no key needed)';
-  return `${provider} / ${model || DEFAULT_MODELS[provider]}`;
+  const { provider, model, apiKeySource } = config.llm;
+  if (provider === 'mock') return 'mock (offline, deterministic, no key needed)';
+  const keyNote = apiKeySource ? `, key from ${apiKeySource}` : '';
+  return `${provider} / ${model || DEFAULT_MODELS[provider]}${keyNote}`;
 }
 
 export type { LlmProvider } from './types';

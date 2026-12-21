@@ -6,8 +6,8 @@ import type { LlmProvider, Message, TurnRequest, TurnResult, ToolCall } from './
 /**
  * A deterministic, offline stand-in for an LLM.
  *
- * It exists so the whole agent — tools, order writing, Arabic replies, the
- * WebSocket transport — can be run and tested with no API key, no network and
+ * It exists so the whole agent, tools, order writing, Arabic replies, the
+ * WebSocket transport, can be run and tested with no API key, no network and
  * no Twilio minutes. It is deliberately dumb: keyword matching, not language
  * understanding. Set LLM_PROVIDER=groq or gemini for the real thing.
  *
