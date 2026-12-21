@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import { AgentCore, type AgentEvents } from '../agent/agent';
+import { startAgentSession } from '../agent/runtime';
 import type { LlmProvider } from '../agent/llm/types';
-import { config } from '../config';
 import type { Db } from '../data/db';
 import { bumpTurns, endCall, recordCall } from '../data/repo';
 import { parseInbound, type InboundMessage, type OutboundMessage } from './protocol';
@@ -61,7 +61,8 @@ export class RelaySession {
         console.error(`[relay] error from Twilio: ${msg.description}`);
         break;
       case 'info':
-        // config-updated tells us which provider the call actually landed on, // the fastest way to see whether Arabic STT/TTS really came up.
+        // config-updated tells us which provider the call actually landed on.
+        // That is the fastest way to see whether Arabic STT/TTS really came up.
         console.log(`[relay] info ${msg.name}: ${JSON.stringify(msg.value)}`);
         break;
       default:
@@ -85,8 +86,7 @@ export class RelaySession {
     this.from = msg.from;
     recordCall(this.db, msg.callSid, msg.from);
 
-    this.agent = new AgentCore(this.llm, this.db, msg.callSid);
-    this.agent.seedGreeting(config.welcomeGreeting);
+    this.agent = startAgentSession(this.llm, this.db, msg.callSid);
 
     console.log(`[call ${msg.callSid}] from ${msg.from} (${msg.callType}, ${msg.direction})`);
     this.armSilenceTimer();
