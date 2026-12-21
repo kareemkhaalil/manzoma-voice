@@ -53,12 +53,12 @@ app.get('/health', (_req, res) => {
  * order shows up here while the call is still going.
  */
 app.get('/dashboard', (_req, res) => {
-  const calls = db
-    .prepare('SELECT call_sid, started_at, ended_at, from_number, turns, outcome FROM calls ORDER BY id DESC LIMIT 10')
-    .all() as Array<Record<string, unknown>>;
-  const orders = db
-    .prepare('SELECT order_number, created_at, customer_name, customer_phone, fulfillment, status, total_piastres FROM orders ORDER BY id DESC LIMIT 10')
-    .all() as Array<Record<string, unknown>>;
+  const calls = db.all(
+    'SELECT call_sid, started_at, ended_at, from_number, turns, outcome FROM calls ORDER BY id DESC LIMIT 10'
+  ) as Array<Record<string, unknown>>;
+  const orders = db.all(
+    'SELECT order_number, created_at, customer_name, customer_phone, fulfillment, status, total_piastres FROM orders ORDER BY id DESC LIMIT 10'
+  ) as Array<Record<string, unknown>>;
 
   const esc = (v: unknown) =>
     String(v ?? '')
