@@ -6,11 +6,25 @@ import type { LlmProvider } from './types';
 
 export const DEFAULT_MODELS: Record<Exclude<LlmProviderName, 'mock'>, string> = {
   // Groq free tier: fast enough for phone calls, decent Egyptian Arabic.
-  groq: 'llama-3.3-70b-versatile',
+  // llama-3.3-70b-versatile was shut down on 16 Aug 2026; this is its stated
+  // replacement. If it disappears too, the provider falls back automatically.
+  groq: 'openai/gpt-oss-120b',
   // Gemini free tier: 500 requests/day on Flash-Lite. Check AI Studio for current limits.
   gemini: 'gemini-3.5-flash-lite',
   openai: 'gpt-4o-mini',
   ollama: 'qwen2.5:7b',
+};
+
+/**
+ * Substitutes, best first, when the configured model no longer exists. Kept here
+ * rather than inline so a retirement is a one-line change.
+ */
+export const PREFERRED_MODELS: Record<LlmProviderName, string[]> = {
+  mock: [],
+  groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+  gemini: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+  openai: ['gpt-4o-mini'],
+  ollama: [],
 };
 
 const OPENAI_COMPATIBLE_BASE_URLS: Record<'groq' | 'openai' | 'ollama', string> = {
@@ -43,6 +57,7 @@ export function createProvider(): LlmProvider {
     baseUrl: base,
     apiKey: apiKey || 'ollama',
     model: model || DEFAULT_MODELS[provider],
+    preferredModels: PREFERRED_MODELS[provider],
   });
 }
 

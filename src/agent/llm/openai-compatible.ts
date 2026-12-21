@@ -1,4 +1,5 @@
 import { LlmError, type LlmProvider, type Message, type ToolCall, type TurnRequest, type TurnResult } from './types';
+import { looksLikeMissingModel, pickModel, summariseModels } from './model-selection';
 import type { ToolSpec } from '../../tools';
 
 export interface OpenAiCompatibleOptions {
@@ -6,6 +7,8 @@ export interface OpenAiCompatibleOptions {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** Tried in order when the configured model has been retired. */
+  preferredModels?: string[];
   /** Extra headers, e.g. for OpenRouter. */
   headers?: Record<string, string>;
 }
@@ -24,9 +27,16 @@ interface WireMessage {
  */
 export class OpenAiCompatibleProvider implements LlmProvider {
   readonly name: string;
+  /** Mutable: replaced in place when the provider says the model is gone. */
+  private model: string;
 
   constructor(private readonly opts: OpenAiCompatibleOptions) {
     this.name = opts.name;
+    this.model = opts.model;
+  }
+
+  get currentModel(): string {
+    return this.model;
   }
 
   private toWire(messages: Message[]): WireMessage[] {
@@ -56,7 +66,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     }));
 
     const body = {
-      model: this.opts.model,
+      model: this.model,
       messages: this.toWire(req.messages),
       tools: tools.length > 0 ? tools : undefined,
       tool_choice: tools.length > 0 ? 'auto' : undefined,
@@ -66,21 +76,67 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     };
 
     let attempt = 0;
+    let repairedModel = false;
+
     // Free tiers rate-limit hard. A 429 mid-call is not a reason to drop the caller.
     for (;;) {
       try {
         return await this.streamOnce(body, req);
       } catch (err) {
         const status = err instanceof LlmError ? err.status : undefined;
+        const detail = err instanceof LlmError ? err.detail ?? '' : '';
+
+        // The model was retired out from under us. Ask what exists, switch once,
+        // and say so. Never silently keep failing with a message that reads like
+        // a bad key.
+        if (!repairedModel && status !== undefined && looksLikeMissingModel(status, detail)) {
+          repairedModel = true;
+          const repair = await this.repairModel();
+          if (repair.model) {
+            this.model = repair.model;
+            body.model = repair.model;
+            console.warn(
+              `[llm] ${this.name}: model "${repair.missing ?? 'configured'}" is not available. ` +
+                `Switched to "${repair.model}". Set LLM_MODEL to pin a model, or run \`npm run models\` to list them.`
+            );
+            continue;
+          }
+          throw new LlmError(
+            `${this.name} does not offer the model "${this.model}". Model IDs get retired. ` +
+              (repair.available.length > 0
+                ? `Available right now: ${summariseModels(repair.available)}. `
+                : 'Could not fetch the model list. ') +
+              `Set LLM_MODEL in .env, or see ${this.opts.baseUrl}/models.`,
+            status,
+            detail
+          );
+        }
+
         if ((status === 429 || (status !== undefined && status >= 500)) && attempt < 2) {
           attempt++;
-          const waitMs = 600 * attempt;
-          await sleep(waitMs, req.signal);
+          await sleep(600 * attempt, req.signal);
           continue;
         }
         throw err;
       }
     }
+  }
+
+  /** Ask the provider what it has, and choose a replacement. */
+  private async repairModel(): Promise<{ model?: string; missing?: string; available: string[] }> {
+    let available: string[] = [];
+    try {
+      available = await this.listModels();
+    } catch {
+      return { available: [] };
+    }
+    const pick = pickModel({
+      configured: this.model,
+      available,
+      preferred: this.opts.preferredModels,
+    });
+    if (!pick || !pick.changed) return { available };
+    return { model: pick.model, missing: pick.missing, available };
   }
 
   private async streamOnce(body: unknown, req: TurnRequest): Promise<TurnResult> {
@@ -97,7 +153,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
 
     if (!res.ok || !res.body) {
       const detail = await res.text().catch(() => '');
-      throw new LlmError(`LLM HTTP ${res.status}: ${detail.slice(0, 300)}`, res.status);
+      throw new LlmError(`LLM HTTP ${res.status}: ${detail.slice(0, 300)}`, res.status, detail);
     }
 
     let text = '';
