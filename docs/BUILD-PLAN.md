@@ -45,7 +45,7 @@ keyboard.
 **Why Conversation Relay and not Media Streams.** Conversation Relay is the
 recommended starting path for exactly this shape of agent: text in, text out, with
 turn-taking handled. Media Streams would mean owning µ-law framing, voice activity
-detection, streaming TTS chunking and barge-in logic — weeks of work that would
+detection, streaming TTS chunking and barge-in logic, weeks of work that would
 come straight out of the demo's polish, for no gain on a text-in/text-out agent.
 Media Streams stays the fallback if Conversation Relay will not speak Arabic
 (§5).
@@ -61,7 +61,7 @@ product quality is.
 
 | Piece | What it is for | Where it is in the code |
 | --- | --- | --- |
-| Account, upgraded | Conversation Relay is not available on trial accounts | — |
+| Account, upgraded | Conversation Relay is not available on trial accounts |, |
 | One phone number, Voice enabled | The number the caller dials | Console |
 | `POST /twiml` webhook | Tells Twilio to open a Conversation Relay session | `src/server.ts` |
 | `<Connect action="…/call-ended">` | Receives `HandoffData` when the AI leg ends | `src/twiml.ts` |
@@ -85,7 +85,7 @@ product quality is.
 | `reportInputDuringAgentSpeech` | `dtmf` | Keypad input still arrives while the agent talks. |
 | `dtmfDetection` | `true` | Press 0 for a human. |
 | `applicationReconnect` | `true` | A WebSocket blip does not drop the caller; Twilio reconnects and replays buffered events. |
-| `events` | `config-updated` | Prints which provider/voice the call actually landed on — the fastest way to debug Arabic. |
+| `events` | `config-updated` | Prints which provider/voice the call actually landed on, the fastest way to debug Arabic. |
 
 ### WebSocket messages used
 
@@ -94,7 +94,7 @@ Inbound: `setup` (call SID, caller), `prompt` (transcript, `last`), `interrupt`,
 Outbound: `text` (streamed tokens, `last` on the final one), `end` (with
 `handoffData`).
 
-Handled but not central: `play`, `sendDigits`, `language`, `config` — see
+Handled but not central: `play`, `sendDigits`, `language`, `config`, see
 `src/relay/protocol.ts`.
 
 ---
@@ -103,7 +103,7 @@ Handled but not central: `play`, `sendDigits`, `language`, `config` — see
 
 | Runs on | What | Cost |
 | --- | --- | --- |
-| The laptop (16 GB, GTX 1650 — plenty; this is a text server) | Node server, SQLite, LLM client | 0 |
+| The laptop (16 GB, GTX 1650, plenty; this is a text server) | Node server, SQLite, LLM client | 0 |
 | A tunnel (`cloudflared`, no account needed) | Gives Twilio an HTTPS/WSS URL | 0 |
 | Twilio | Number, PSTN, STT, TTS, turn-taking | $0.07/min Conversation Relay |
 | Groq or Gemini | The LLM | free tier |
@@ -124,7 +124,7 @@ free hosted one, and would add a second of latency per turn.
 
 **Watch out:** calling a US Twilio number from an Egyptian mobile is an
 international call on your carrier's bill, not Twilio's. That is the real reason
-`npm run simulate` exists — build the whole agent by typing, and spend phone
+`npm run simulate` exists, build the whole agent by typing, and spend phone
 minutes only on the things only a phone can test (the voice, the latency, the
 interruptions).
 
@@ -137,13 +137,12 @@ interruptions).
 | `mock` (built in) | n/a | n/a | n/a | Build and test only. Deterministic keyword matching. |
 | Groq `llama-3.3-70b-versatile` | yes, no card | good | yes | **Default recommendation.** Fastest to a natural-feeling call. |
 | Gemini `gemini-3.5-flash-lite` | yes, 500 req/day | stronger | no (in this client) | Better Arabic, one-piece replies. |
-| OpenAI / Ollama | no / local | — | yes | Both supported by the same client; not needed here. |
+| OpenAI / Ollama | no / local |, | yes | Both supported by the same client; not needed here. |
 
 Model IDs move. `npm run models` lists what your key can use; keep the ID in
 `.env`, not in code.
 
-A phone turn is roughly one request, so 500 requests/day is a few hundred turns —
-enough to build, not enough to leave running for two weeks of judging. That is a
+A phone turn is roughly one request, so 500 requests/day is a few hundred turns, enough to build, not enough to leave running for two weeks of judging. That is a
 reason to prefer Groq for the deployed demo and Gemini for writing the prompt.
 
 ---
@@ -160,7 +159,7 @@ Verified from source documents:
 - Twilio's TTS list includes Arabic voices: `ar-XA-Standard-A/B/C`,
   `ar-XA-Wavenet-A/B/C/D`, `ar-XA-Chirp3-HD-*` (Modern Standard Arabic), and Polly
   `Hala-Neural` / `Zayd-Neural` (`ar-AE`, Gulf).
-- Google STT does **not** support `ar-EG` on the `telephony` model — only on
+- Google STT does **not** support `ar-EG` on the `telephony` model, only on
   `chirp`/`chirp_2`/`chirp_3`/`long`/`short`. Setting `VOICE_STT_PROVIDER=Google`
   without changing the model is a guaranteed failure, which is why `config.ts`
   warns about it.
@@ -172,7 +171,7 @@ Not verified: that Conversation Relay accepts `ar-EG` end to end.
 ### The probe (first ten minutes after the account works)
 
 1. Call the number with `VOICE_STT_PROVIDER=Deepgram`, `VOICE_STT_MODEL=nova-3-general`.
-2. Watch the server log for the `config-updated` info message — it prints the
+2. Watch the server log for the `config-updated` info message, it prints the
    settings the session actually adopted.
 3. Say `بكام التيشيرت القطن؟`
    - Transcript arrives in Arabic and the agent answers → done, Deepgram wins.
@@ -212,7 +211,7 @@ repository.
 | Week 2 (to Jan 8) | Account upgraded, number bought, first real call, run the Arabic probe. Fix whatever it finds. |
 | Week 3 (to Jan 15) | Voice polish: latency, filler words, interruption feel, the sold-out moment. Record a rough video. |
 | Week 4 (to Jan 22) | Record the final video. Write the Devpost description. Public repo, license in the About section. |
-| Jan 23–25 | Submit early. Deadline is Jan 26, 03:00 Cairo time — do not plan to work that night. |
+| Jan 23–25 | Submit early. Deadline is Jan 26, 03:00 Cairo time, do not plan to work that night. |
 
 ---
 
@@ -245,6 +244,6 @@ Checked against primary sources on **21 December 2026**.
 | Arabic TTS voice IDs available in Twilio | Twilio TTS voices page | verified |
 | Google STT lacks `ar-EG` on the `telephony` model | Google Cloud STT v2 supported-languages page | verified |
 | Deepgram nova-3 lists `ar-EG` | Deepgram's own nova-3 Arabic announcement | verified |
-| Conversation Relay accepts `ar-EG` end to end | — | **not verified.** Twilio publishes no language list for Conversation Relay. This is what the first call tests. |
-| Whether `ar-XA` (MSA) reads Egyptian colloquial text naturally | — | **not verified.** Needs an ear on a real call. |
+| Conversation Relay accepts `ar-EG` end to end |, | **not verified.** Twilio publishes no language list for Conversation Relay. This is what the first call tests. |
+| Whether `ar-XA` (MSA) reads Egyptian colloquial text naturally |, | **not verified.** Needs an ear on a real call. |
 | Exact Conversation Relay behaviour when both `language` and per-language providers are set | docs describe precedence, not this combination | **partly verified.** The `config-updated` info message shows the result on the first call. |

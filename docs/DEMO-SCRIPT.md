@@ -15,7 +15,7 @@ Total: **2:50**.
 
 - Phone A: calls the Twilio number, on speaker.
 - Phone B (or a camera): records phone A. Do not try to record call audio from
-  inside the phone — screen recording captures the microphone, not the call.
+  inside the phone, screen recording captures the microphone, not the call.
 - Laptop: `npm run dev` running, `http://localhost:3000/dashboard` open in a
   browser tab, ready to screen-record.
 - Quiet room. The agent's own voice will be the loudest thing in the recording.
@@ -35,7 +35,7 @@ Rehearse the whole thing twice before recording. The first take always has a
 | 👤 | بكام التيشيرت القطن؟ | How much is the cotton t-shirt? |
 | 🤖 | تيشيرت قطن رجالي بـتلاتمية وخمسين جنيه، ومتاح. عايز أحجزهولك؟ | The men's cotton t-shirt is 350 pounds, and it's in stock. Want me to hold one? |
 
-**Overlay, small, bottom left:** `Al Nour Clothing — Damietta, Egypt · 9:40pm`
+**Overlay, small, bottom left:** `Al Nour Clothing. Damietta, Egypt · 9:40pm`
 
 No narration yet. The point of these twelve seconds is that the judge hears a
 real phone call answer in Egyptian Arabic before they know what they are watching.
@@ -49,8 +49,7 @@ real phone call answer in Egyptian Arabic before they know what they are watchin
 **Voice-over (record in English, or subtitle it):**
 
 > This is a shop with no receptionist. The phone answers itself, in Egyptian
-> Arabic, from the shop's own inventory — prices, sizes, stock, opening hours —
-> and it can take an order.
+> Arabic, from the shop's own inventory, prices, sizes, stock, opening hours, > and it can take an order.
 
 **On screen:** `Track 1 · The Voice AI Agent · Twilio Conversation Relay`
 
@@ -70,7 +69,7 @@ real phone call answer in Egyptian Arabic before they know what they are watchin
 **Voice-over:**
 
 > The navy 32 is genuinely zero in the database. The agent has no prices of its
-> own to make up — every number it says is a query.
+> own to make up, every number it says is a query.
 
 *If it is easier to record: this is the moment to show the dashboard order table
 filling in, which proves the same database is behind both screens.*
@@ -93,19 +92,19 @@ filling in, which proves the same database is behind both screens.*
 **Voice-over:**
 
 > The order is written in a transaction, and stock comes down with it. If the
-> stock were short, the order would not exist and the agent would say so — it
+> stock were short, the order would not exist and the agent would say so, it
 > cannot promise something the database refused.
 
 ---
 
 ## 1:45 – 2:10 · Call 3: the part that makes it feel like a phone call
 
-**On screen:** phone A. This is the interruption take — do it live, do not fake it.
+**On screen:** phone A. This is the interruption take, do it live, do not fake it.
 
 | | Arabic | English subtitle |
 |---|---|---|
 | 👤 | المحل مفتوح لحد امتى؟ | How late are you open? |
-| 🤖 | احنا فاتحين دلوقتي، بنقفل الساعة حداشر بالليل، وكمان عندنا توصيل… | We're open now, we close at 11pm, and we also deliver— |
+| 🤖 | احنا فاتحين دلوقتي، بنقفل الساعة حداشر بالليل، وكمان عندنا توصيل… | We're open now, we close at 11pm, and we also deliver, |
 | 👤 | **لا لا خلاص، شكراً** *(talking over the agent)* | No no, that's fine, thanks. |
 | 🤖 | *(stops immediately)* تحت أمرك. | Understood. |
 
@@ -120,14 +119,14 @@ filling in, which proves the same database is behind both screens.*
 
 Pick **one**, whichever behaves better on the day:
 
-**Option A — an English caller**
+**Option A, an English caller**
 
 | | |
 |---|---|
 | 👤 | Do you have the hoodie in large? |
 | 🤖 | The cotton hoodie is 700 pounds, but large in grey is sold out. I have black and olive. |
 
-**Option B — it knows when to stop**
+**Option B, it knows when to stop**
 
 | | Arabic | English subtitle |
 |---|---|---|
@@ -143,7 +142,7 @@ no more than eight seconds.
 
 **Voice-over:**
 
-> Twilio Conversation Relay does the speech — recognition, synthesis, turn-taking.
+> Twilio Conversation Relay does the speech, recognition, synthesis, turn-taking.
 > My server only ever sees text: an LLM with six tools over the shop's SQLite
 > database. Arabic is the hard part, and it is why every voice setting is pinned
 > explicitly rather than left to a default.
@@ -168,7 +167,7 @@ no more than eight seconds.
 - **No console output** on screen unless it is the dashboard. No `.env`, no keys,
   no terminal history.
 - **Do not claim numbers you cannot show.** No merchant counts, no revenue
-  figures, no "thousands of shops". The honest version — one shop's real data
-  model, two shops running the POS it comes from — is a stronger story than an
+  figures, no "thousands of shops". The honest version, one shop's real data
+  model, two shops running the POS it comes from, is a stronger story than an
   invented statistic, and it is the one a Twilio judge is equipped to check.
 - **Upload to YouTube as Public**, not Unlisted. The rules say publicly visible.

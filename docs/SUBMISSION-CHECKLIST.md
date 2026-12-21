@@ -12,7 +12,7 @@ disagrees with the site, the site wins.
 That is **26 January 2027, 03:00 in Cairo**. If you plan to "submit on the 25th",
 you will be working at 3am or you will miss it. Treat 24 January as the deadline.
 
-**Promo code request: by 22 January 2027, 12:00 pm PT** (22:00 Cairo) — but
+**Promo code request: by 22 January 2027, 12:00 pm PT** (22:00 Cairo), but
 request it **now**, because Twilio is not issuing codes between **23 December and
 4 January**, and processing takes about three business days. A request made on
 22 December should land before the freeze. A request made on 23 December waits
@@ -26,7 +26,7 @@ Winners announced 19 February 2027, 2:00 pm PT.
 
 - [ ] **Request the $25 promo code.** Credit request form, linked from the
       hackathon's Resources tab. One per entrant, first come first served, and a
-      request is not a guarantee — which is another reason to do it today.
+      request is not a guarantee, which is another reason to do it today.
 - [ ] **Create the Twilio account** (free, no card) at `twilio.com/try-twilio`.
 - [ ] **Register on Devpost** and join the hackathon, so you are on the update list.
 - [ ] **Upgrade the account with the promo code.** Billing → Add more funds →
@@ -53,7 +53,7 @@ Winners announced 19 February 2027, 2:00 pm PT.
 
 - [ ] **Public repository** on GitHub/GitLab/Bitbucket.
 - [ ] **An open-source licence file, visible at the top of the repo page.** In
-      GitHub that means it shows in the About panel — push `LICENSE` and GitHub
+      GitHub that means it shows in the About panel, push `LICENSE` and GitHub
       detects MIT automatically. A licence buried in a subfolder does not count.
 - [ ] **The repository contains everything needed to run it**: source, the seed
       data, instructions. No missing `.env`, no private dependency.
@@ -70,7 +70,7 @@ Winners announced 19 February 2027, 2:00 pm PT.
       permission. (Careful with background music in the shop, and with any logo
       that is not yours.)
 - [ ] **English translation.** All submission material must be in English, or
-      accompanied by an English translation — the video included. Burn in English
+      accompanied by an English translation, the video included. Burn in English
       subtitles.
 
 ## What the text description must cover
@@ -120,7 +120,7 @@ Judging runs **4–16 February 2027**. So from submission until 16 February:
 
 ## Draft description (English, paste and adjust)
 
-> **Manzoma Voice — the shop answers its own phone**
+> **Manzoma Voice, the shop answers its own phone**
 >
 > A small clothing shop in Damietta, Egypt has no receptionist. When a customer
 > calls after closing to ask whether the navy jeans come in 32, nobody picks up,
@@ -128,7 +128,7 @@ Judging runs **4–16 February 2027**. So from submission until 16 February:
 >
 > Manzoma Voice answers that call in Egyptian Arabic. It tells the caller the
 > price, checks whether their size and colour are actually in stock, says when the
-> shop is open, and takes an order — then reads back an order number and the
+> shop is open, and takes an order, then reads back an order number and the
 > total.
 >
 > The agent has no prices of its own. Every answer comes from the shop's SQLite
@@ -138,13 +138,13 @@ Judging runs **4–16 February 2027**. So from submission until 16 February:
 > does not exist, and the agent says so instead of promising it. It also knows when
 > to give up: complaints and tailoring requests go to a person.
 >
-> Twilio Conversation Relay carries the voice — speech recognition, synthesis,
-> turn-taking and barge-in — so the server only ever exchanges text. That is what
+> Twilio Conversation Relay carries the voice, speech recognition, synthesis,
+> turn-taking and barge-in, so the server only ever exchanges text. That is what
 > made the project buildable solo: the whole agent can be developed and tested with
 > a keyboard, and phone minutes are spent only on the parts a phone can prove.
 > Arabic is the hard part. Conversation Relay has no documented default for it, so
-> every voice setting — BCP-47 `ar-EG`, Deepgram nova-3 for speech recognition,
-> Google `ar-XA` for speech — is pinned explicitly, and the first real call was a
+> every voice setting. BCP-47 `ar-EG`, Deepgram nova-3 for speech recognition,
+> Google `ar-XA` for speech, is pinned explicitly, and the first real call was a
 > deliberate test of whether that combination works.
 >
 > The data model comes from Manzoma, an offline-first POS/ERP running in two
@@ -161,5 +161,5 @@ Judging runs **4–16 February 2027**. So from submission until 16 February:
 - Multiple submissions are allowed, but each must be substantially different.
 - Prizes are cash (Track 1: $7,500 / $3,000; Honorable Mentions $1,500). Expect
   an affidavit and a US tax form (W-8BEN for a non-US winner) before payment, and
-  have a way to receive USD ready — PayPal, nsave or a bank account.
+  have a way to receive USD ready. PayPal, nsave or a bank account.
 - Winners must respond within ten business days of the 19 February announcement.
