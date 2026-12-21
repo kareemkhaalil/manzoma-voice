@@ -67,7 +67,7 @@ app.get('/dashboard', (_req, res) => {
       .replace(/>/g, '&gt;');
 
   res.type('html').send(`<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محل النور — المكالمات والطلبات</title>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محل النور, المكالمات والطلبات</title>
 <style>
  body{font-family:system-ui,sans-serif;margin:24px;background:#faf9f7;color:#1a1a1a}
  h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:28px 0 8px;color:#555}
@@ -76,7 +76,7 @@ app.get('/dashboard', (_req, res) => {
  th{background:#f2efe9;font-weight:600}
  .muted{color:#888;font-size:12px}
 </style></head><body>
-<h1>محل النور — لوحة المكالمات</h1>
+<h1>محل النور, لوحة المكالمات</h1>
 <div class="muted">Voice agent: ${esc(describeProvider())} · STT ${esc(config.voice.sttProvider)}/${esc(config.voice.sttModel)} · TTS ${esc(config.voice.ttsProvider)}/${esc(config.voice.ttsVoice)}</div>
 <h2>آخر المكالمات</h2>
 <table><tr><th>Call SID</th><th>بدأت</th><th>انتهت</th><th>من</th><th>عدد الردود</th><th>النتيجة</th></tr>

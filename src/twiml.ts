@@ -13,7 +13,7 @@ function xmlAttr(value: string): string {
  * The TwiML Twilio fetches when a call comes in.
  *
  * <Connect action> is where Twilio posts after the Conversation Relay session
- * ends, carrying any handoffData we sent — that is how a transfer to a human
+ * ends, carrying any handoffData we sent, that is how a transfer to a human
  * survives the hangup of the AI leg.
  *
  * Every voice setting is explicit. Arabic is not in Conversation Relay's
