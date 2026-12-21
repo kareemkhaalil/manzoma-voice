@@ -1,12 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { Database } from 'node-sqlite3-wasm';
 import { normalizeArabic } from './arabic';
 import { HOURS, PRODUCTS, SHOP, stockFor } from './seed/shop';
 
-export type Db = Database.Database;
+/**
+ * SQLite via WebAssembly.
+ *
+ * Deliberately not better-sqlite3: that is a native module, and on a machine
+ * without a C++ toolchain `npm install` fails the moment no prebuilt binary
+ * exists for the installed Node version. node-sqlite3-wasm is the same SQLite
+ * (3.55) compiled to WASM with a file-system VFS, so it installs on Windows,
+ * macOS and Linux with no compiler at all.
+ *
+ * The cost is that nothing here is garbage collected: statements must be
+ * finalized and the database must be closed. The convenience methods
+ * (db.run / db.get / db.all) prepare, execute and finalize in one go, so this
+ * file uses those and never holds a statement open.
+ */
+export type Db = Database;
 
-// Works both from src (tsx) and from dist (tsc), so no asset-copy build step.
 function schemaPath(): string {
   const candidates = [
     path.join(__dirname, 'schema.sql'),
@@ -18,40 +31,66 @@ function schemaPath(): string {
 }
 
 export function openDb(dbPath: string): Db {
-  const dir = path.dirname(dbPath);
-  if (dir && dir !== '.' && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (dbPath !== ':memory:') {
+    const dir = path.dirname(dbPath);
+    if (dir && dir !== '.' && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  }
 
-  const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  db.exec(fs.readFileSync(schemaPath(), 'utf8'));
-  return db;
+  const schema = fs.readFileSync(schemaPath(), 'utf8');
+
+  // First-run insurance: on a fresh clone the data/ directory may be missing or
+  // half-created (Windows is especially fussy about this), and the WASM VFS then
+  // fails with SQLITE_CANTOPEN — "unable to open database file". Create the
+  // directory and try once more before giving up.
+  const attempt = (): Db => {
+    const db = new Database(dbPath);
+    db.exec('PRAGMA foreign_keys = ON;');
+    db.exec(schema);
+    return db;
+  };
+
+  try {
+    return attempt();
+  } catch (err) {
+    if (dbPath === ':memory:') throw err;
+    const dir = path.dirname(dbPath);
+    if (dir && dir !== '.') fs.mkdirSync(dir, { recursive: true });
+    return attempt();
+  }
 }
 
 export function isSeeded(db: Db): boolean {
-  const row = db.prepare('SELECT COUNT(*) AS n FROM products').get() as { n: number };
-  return row.n > 0;
+  const row = db.get('SELECT COUNT(*) AS n FROM products') as { n: number } | null;
+  return (row?.n ?? 0) > 0;
+}
+
+/**
+ * Runs fn inside a transaction. BEGIN/COMMIT/ROLLBACK by hand because this
+ * driver has no transaction helper — and because an order that fails half way
+ * through must leave nothing behind.
+ */
+export function tx<T>(db: Db, fn: () => T): T {
+  db.exec('BEGIN');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // A failed rollback must not hide the original error.
+    }
+    throw err;
+  }
 }
 
 /** Idempotent: wipes the catalogue tables and rewrites them. Orders are kept. */
 export function seed(db: Db): { products: number; variants: number } {
-  const insertProduct = db.prepare(
-    `INSERT INTO products (sku, name_ar, name_en, category_ar, description_ar, price_piastres, search_text)
-     VALUES (@sku, @nameAr, @nameEn, @categoryAr, @descriptionAr, @pricePiastres, @searchText)`
-  );
-  const insertVariant = db.prepare(
-    `INSERT INTO variants (product_id, size, color_ar, color_en, stock_qty, barcode)
-     VALUES (@productId, @size, @colorAr, @colorEn, @stockQty, @barcode)`
-  );
-  const insertHours = db.prepare(
-    `INSERT OR REPLACE INTO shop_hours (day_of_week, opens, closes, is_closed, note_ar)
-     VALUES (@dayOfWeek, @opens, @closes, @isClosed, @noteAr)`
-  );
-
   let productCount = 0;
   let variantCount = 0;
 
-  const run = db.transaction(() => {
+  tx(db, () => {
     db.exec('DELETE FROM order_items');
     db.exec('DELETE FROM orders');
     db.exec('DELETE FROM variants');
@@ -62,38 +101,35 @@ export function seed(db: Db): { products: number; variants: number } {
       const searchText = normalizeArabic(
         [p.nameAr, p.nameEn, p.categoryAr, p.descriptionAr, ...p.colors.map((c) => `${c.ar} ${c.en}`)].join(' ')
       );
-      const info = insertProduct.run({
-        sku: p.sku,
-        nameAr: p.nameAr,
-        nameEn: p.nameEn,
-        categoryAr: p.categoryAr,
-        descriptionAr: p.descriptionAr,
-        pricePiastres: p.priceEgp * 100,
-        searchText,
-      });
+      const info = db.run(
+        `INSERT INTO products (sku, name_ar, name_en, category_ar, description_ar, price_piastres, search_text)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [p.sku, p.nameAr, p.nameEn, p.categoryAr, p.descriptionAr, p.priceEgp * 100, searchText]
+      );
       const productId = Number(info.lastInsertRowid);
       productCount++;
 
       for (const size of p.sizes) {
         for (const color of p.colors) {
-          const stockQty = stockFor(p.sku, size, color.ar);
-          insertVariant.run({
-            productId,
-            size,
-            colorAr: color.ar,
-            colorEn: color.en,
-            stockQty,
-            barcode: `${p.sku}-${size}-${color.en}`.toUpperCase(),
-          });
+          db.run(
+            `INSERT INTO variants (product_id, size, color_ar, color_en, stock_qty, barcode)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [productId, size, color.ar, color.en, stockFor(p.sku, size, color.ar), `${p.sku}-${size}-${color.en}`.toUpperCase()]
+          );
           variantCount++;
         }
       }
     }
 
-    for (const h of HOURS) insertHours.run(h);
+    for (const h of HOURS) {
+      db.run(
+        `INSERT OR REPLACE INTO shop_hours (day_of_week, opens, closes, is_closed, note_ar)
+         VALUES (?, ?, ?, ?, ?)`,
+        [h.dayOfWeek, h.opens, h.closes, h.isClosed, h.noteAr]
+      );
+    }
   });
 
-  run();
   return { products: productCount, variants: variantCount };
 }
 

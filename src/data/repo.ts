@@ -1,7 +1,19 @@
-import type { Db } from './db';
+import { tx, type Db } from './db';
 import { normalizeArabic, toAsciiDigits } from './arabic';
 import { DAY_NAMES_AR } from './seed/shop';
 import { cairoNow, hhmmToMinutes, type CairoNow } from './time';
+
+type P = Array<string | number | null>;
+
+/** Query helpers: the driver returns plain objects, so cast at the boundary. */
+function rows<T>(db: Db, sql: string, params: P = []): T[] {
+  return db.all(sql, params) as unknown as T[];
+}
+
+function row<T>(db: Db, sql: string, params: P = []): T | undefined {
+  const found = db.get(sql, params) as unknown as T | null;
+  return found ?? undefined;
+}
 
 export interface ProductRow {
   id: number;
@@ -83,7 +95,7 @@ export function searchProducts(db: Db, query: string, limit = 5): ProductRow[] {
   const q = normalizeArabic(query);
   if (!q) return [];
 
-  const rows = db.prepare('SELECT * FROM products ORDER BY id').all() as ProductRow[];
+  const all = rows<ProductRow>(db, 'SELECT * FROM products ORDER BY id');
 
   const tokens = q
     .split(' ')
@@ -95,7 +107,7 @@ export function searchProducts(db: Db, query: string, limit = 5): ProductRow[] {
 
   const scored: Array<{ row: ProductRow; score: number }> = [];
 
-  for (const row of rows) {
+  for (const row of all) {
     const name = normalizeArabic(row.name_ar);
     const nameTokens = name.split(' ').map(stripArticle);
     const haystack = row.search_text;
@@ -124,13 +136,11 @@ export function searchProducts(db: Db, query: string, limit = 5): ProductRow[] {
 }
 
 export function getProduct(db: Db, id: number): ProductRow | undefined {
-  return db.prepare('SELECT * FROM products WHERE id = ?').get(id) as ProductRow | undefined;
+  return row<ProductRow>(db, 'SELECT * FROM products WHERE id = ?', [id]);
 }
 
 export function variantsForProduct(db: Db, productId: number): VariantRow[] {
-  return db
-    .prepare('SELECT * FROM variants WHERE product_id = ? ORDER BY size, color_ar')
-    .all(productId) as VariantRow[];
+  return rows<VariantRow>(db, 'SELECT * FROM variants WHERE product_id = ? ORDER BY size, color_ar', [productId]);
 }
 
 /**
@@ -178,17 +188,17 @@ export function colorsInStock(variants: VariantRow[]): string[] {
 }
 
 export function getVariant(db: Db, variantId: number): VariantWithProduct | undefined {
-  return db
-    .prepare(
-      `SELECT v.*, p.name_ar AS product_name_ar, p.price_piastres
-       FROM variants v JOIN products p ON p.id = v.product_id
-       WHERE v.id = ?`
-    )
-    .get(variantId) as VariantWithProduct | undefined;
+  return row<VariantWithProduct>(
+    db,
+    `SELECT v.*, p.name_ar AS product_name_ar, p.price_piastres
+     FROM variants v JOIN products p ON p.id = v.product_id
+     WHERE v.id = ?`,
+    [variantId]
+  );
 }
 
 export function getHours(db: Db): HoursRow[] {
-  return db.prepare('SELECT * FROM shop_hours ORDER BY day_of_week').all() as HoursRow[];
+  return rows<HoursRow>(db, 'SELECT * FROM shop_hours ORDER BY day_of_week');
 }
 
 export interface OpenState {
@@ -296,7 +306,7 @@ export function createOrder(db: Db, input: CreateOrderInput): CreatedOrder {
   const items = input.items.filter((i) => i.qty > 0);
   if (items.length === 0) throw new Error('empty_order');
 
-  const run = db.transaction((): CreatedOrder => {
+  return tx(db, (): CreatedOrder => {
     const resolved: Array<{ v: VariantWithProduct; qty: number }> = [];
     const problems: Array<{ variantId: number; available: number; requested: number }> = [];
 
@@ -312,39 +322,38 @@ export function createOrder(db: Db, input: CreateOrderInput): CreatedOrder {
 
     const total = resolved.reduce((sum, r) => sum + r.v.price_piastres * r.qty, 0);
 
-    const info = db
-      .prepare(
-        `INSERT INTO orders (order_number, created_at, call_sid, customer_name, customer_phone, fulfillment, status, total_piastres, notes_ar)
-         VALUES (@orderNumber, @createdAt, @callSid, @customerName, @customerPhone, @fulfillment, @status, @total, @notesAr)`
-      )
-      .run({
-        orderNumber: 'PENDING',
-        createdAt: now.iso,
-        callSid: input.callSid ?? null,
-        customerName: input.customerName ?? null,
-        customerPhone: input.customerPhone ?? null,
-        fulfillment: input.fulfillment,
-        status: 'reserved',
+    const info = db.run(
+      `INSERT INTO orders (order_number, created_at, call_sid, customer_name, customer_phone, fulfillment, status, total_piastres, notes_ar)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        'PENDING',
+        now.iso,
+        input.callSid ?? null,
+        input.customerName ?? null,
+        input.customerPhone ?? null,
+        input.fulfillment,
+        'reserved',
         total,
-        notesAr: input.notesAr ?? null,
-      });
+        input.notesAr ?? null,
+      ]
+    );
 
     const orderId = Number(info.lastInsertRowid);
     const orderNumber = `MNZ-${String(orderId).padStart(6, '0')}`;
-    db.prepare('UPDATE orders SET order_number = ? WHERE id = ?').run(orderNumber, orderId);
-
-    const insertItem = db.prepare(
-      `INSERT INTO order_items (order_id, variant_id, qty, unit_price_piastres)
-       VALUES (?, ?, ?, ?)`
-    );
-    const decStock = db.prepare('UPDATE variants SET stock_qty = stock_qty - ? WHERE id = ?');
+    db.run('UPDATE orders SET order_number = ? WHERE id = ?', [orderNumber, orderId]);
 
     for (const r of resolved) {
-      insertItem.run(orderId, r.v.id, r.qty, r.v.price_piastres);
-      decStock.run(r.qty, r.v.id);
+      db.run(
+        `INSERT INTO order_items (order_id, variant_id, qty, unit_price_piastres)
+         VALUES (?, ?, ?, ?)`,
+        [orderId, r.v.id, r.qty, r.v.price_piastres]
+      );
+      db.run('UPDATE variants SET stock_qty = stock_qty - ? WHERE id = ?', [r.qty, r.v.id]);
     }
 
-    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as OrderRow;
+    const order = row<OrderRow>(db, 'SELECT * FROM orders WHERE id = ?', [orderId]);
+    if (!order) throw new Error('order_write_failed');
+
     return {
       order,
       items: resolved.map((r) => ({
@@ -356,46 +365,45 @@ export function createOrder(db: Db, input: CreateOrderInput): CreatedOrder {
       })),
     };
   });
-
-  return run();
 }
 
 export function getOrder(db: Db, orderNumber: string): { order: OrderRow; items: OrderItemRow[] } | undefined {
-  const order = db
-    .prepare('SELECT * FROM orders WHERE order_number = ?')
-    .get(orderNumber.trim().toUpperCase()) as OrderRow | undefined;
+  const order = row<OrderRow>(db, 'SELECT * FROM orders WHERE order_number = ?', [
+    orderNumber.trim().toUpperCase(),
+  ]);
   if (!order) return undefined;
 
-  const items = db
-    .prepare(
-      `SELECT oi.*, p.name_ar AS product_name_ar, v.size, v.color_ar
-       FROM order_items oi
-       JOIN variants v ON v.id = oi.variant_id
-       JOIN products p ON p.id = v.product_id
-       WHERE oi.order_id = ?`
-    )
-    .all(order.id) as OrderItemRow[];
+  const items = rows<OrderItemRow>(
+    db,
+    `SELECT oi.*, p.name_ar AS product_name_ar, v.size, v.color_ar
+     FROM order_items oi
+     JOIN variants v ON v.id = oi.variant_id
+     JOIN products p ON p.id = v.product_id
+     WHERE oi.order_id = ?`,
+    [order.id]
+  );
 
   return { order, items };
 }
 
 export function recordCall(db: Db, callSid: string, fromNumber: string | undefined): void {
-  db.prepare(
+  db.run(
     `INSERT INTO calls (call_sid, started_at, from_number)
      VALUES (?, ?, ?)
-     ON CONFLICT(call_sid) DO NOTHING`
-  ).run(callSid, cairoNow().iso, fromNumber ?? null);
-}
-
-export function endCall(db: Db, callSid: string, turns: number, outcome: string): void {
-  db.prepare('UPDATE calls SET ended_at = ?, turns = ?, outcome = ? WHERE call_sid = ?').run(
-    cairoNow().iso,
-    turns,
-    outcome,
-    callSid
+     ON CONFLICT(call_sid) DO NOTHING`,
+    [callSid, cairoNow().iso, fromNumber ?? null]
   );
 }
 
+export function endCall(db: Db, callSid: string, turns: number, outcome: string): void {
+  db.run('UPDATE calls SET ended_at = ?, turns = ?, outcome = ? WHERE call_sid = ?', [
+    cairoNow().iso,
+    turns,
+    outcome,
+    callSid,
+  ]);
+}
+
 export function bumpTurns(db: Db, callSid: string): void {
-  db.prepare('UPDATE calls SET turns = turns + 1 WHERE call_sid = ?').run(callSid);
+  db.run('UPDATE calls SET turns = turns + 1 WHERE call_sid = ?', [callSid]);
 }
